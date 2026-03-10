@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Order Detail - BookStore{% endblock %}
+{% block content %}
+<div id="order-detail-container"><p>Loading…</p></div>
+
+<script>
+const orderId = window.location.pathname.split('/').filter(Boolean).pop();
+
+async function loadOrderDetail() {
+  const resp = await fetch(`/api/orders/${orderId}`);
+  if (!resp.ok) {
+    document.getElementById('order-detail-container').innerHTML = '<p class="alert alert-error">Order not found.</p>';
+    return;
+  }
+  const order = await resp.json();
+
+  // Fetch book details for each item
+  const itemsHtml = await Promise.all((order.items || []).map(async item => {
+    let title = `Book #${item.book_id}`;
+    try {
+      const br = await fetch(`/api/books/${item.book_id}`);
+      const b  = await br.json();
+      title = b.title || title;
+    } catch(e) {}
+    return `<tr>
+      <td>${title}</td>
+      <td>${item.quantity}</td>
+      <td>$${parseFloat(item.price).toFixed(2)}</td>
+      <td>$${(item.quantity * parseFloat(item.price)).toFixed(2)}</td>
+    </tr>`;
+  }));
+
+  const statusColor = {
+    pending: '#ff9800', paid: '#4caf50', shipped: '#2196f3',
+    delivered: '#4caf50', cancelled: '#e74c3c'
+  }[order.status] || '#888';
+
+  document.getElementById('order-detail-container').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2>Order #${order.id}</h2>
+      <span class="status-badge" style="background:${statusColor}">${(order.status||'').toUpperCase()}</span>
+    </div>
+    <div class="order-meta">
+      <p><strong>Date:</strong> ${new Date(order.created_at).toLocaleString()}</p>
+      <p><strong>Payment:</strong> ${order.payment_method || '—'}</p>
+      <p><strong>Shipping:</strong> ${order.shipping_method || '—'}</p>
+    </div>
+    <table class="order-table">
+      <thead><tr><th>Book</th><th>Qty</th><th>Unit Price</th><th>Subtotal</th></tr></thead>
+      <tbody>${itemsHtml.join('')}</tbody>
+      <tfoot>
+        <tr><td colspan="3" style="text-align:right"><strong>Total</strong></td>
+            <td><strong>$${parseFloat(order.total_price).toFixed(2)}</strong></td></tr>
+      </tfoot>
+    </table>
+    <div style="margin-top:16px">
+      <a href="/orders" class="btn btn-secondary">← My Orders</a>
+    </div>
+  `;
+}
+
+loadOrderDetail();
+</script>
+
+<style>
+.order-meta p { margin: 4px 0; }
+.order-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+.order-table th, .order-table td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+.order-table thead { background: #f0f0f0; }
+.status-badge { padding: 6px 14px; border-radius: 4px; color: white; font-weight: bold; }
+</style>
+{% endblock %}

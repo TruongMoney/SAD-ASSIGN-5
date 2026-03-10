@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Recommendations - BookStore{% endblock %}
+
+{% block content %}
+<h2>Personalized Recommendations</h2>
+
+<div class="recommendations-section">
+    <button onclick="generateRecommendations()" class="btn btn-primary">Generate New Recommendations</button>
+</div>
+
+<div id="recommendations-list" class="books-grid"></div>
+
+<script>
+    loadRecommendations();
+
+    async function loadRecommendations() {
+        try {
+            const response = await fetch('/api/recommendations');
+            const recommendations = await response.json();
+            
+            const container = document.getElementById('recommendations-list');
+            container.innerHTML = '';
+            
+            if (!recommendations || recommendations.length === 0) {
+                container.innerHTML = '<p>No recommendations yet. Try generating some!</p>';
+                return;
+            }
+            
+            for (const rec of recommendations) {
+                const bookResponse = await fetch(`/api/books/${rec.recommended_book_id}`);
+                const book = await bookResponse.json();
+                
+                const card = document.createElement('div');
+                card.className = 'book-card';
+                card.innerHTML = `
+                    <h4>${book.title}</h4>
+                    <p class="author">by ${book.author}</p>
+                    <p class="price">$${parseFloat(book.price).toFixed(2)}</p>
+                    <p class="confidence">Match: ${(rec.score * 100).toFixed(0)}%</p>
+                    <button onclick="viewBook(${book.id})" class="btn btn-sm">View</button>
+                `;
+                container.appendChild(card);
+            }
+        } catch (error) {
+            console.error('Error loading recommendations:', error);
+        }
+    }
+
+    async function generateRecommendations() {
+        try {
+            const response = await fetch('/api/recommendations', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            });
+            
+            if (response.ok) {
+                alert('Recommendations generated!');
+                loadRecommendations();
+            } else {
+                alert('Error generating recommendations');
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    }
+
+    function viewBook(bookId) {
+        window.location.href = `/books#book-${bookId}`;
+    }
+</script>
+
+<style>
+    .recommendations-section {
+        margin: 20px 0;
+        text-align: center;
+    }
+
+    .confidence {
+        color: #ff9800;
+        font-weight: bold;
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Register - BookStore{% endblock %}
+
+{% block content %}
+<div class="register-container">
+    <div class="register-box">
+        <h2>Create Account</h2>
+        <form id="register-form">
+            <div class="form-group">
+                <label for="name">Full Name</label>
+                <input type="text" id="name" name="name" required>
+            </div>
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" required>
+            </div>
+            <div id="error-message" class="alert alert-error" style="display:none;"></div>
+            <button type="submit" class="btn btn-primary btn-block">Register</button>
+            <p class="login-link">
+                Already have an account? <a href="{{ url_for('books') }}">Browse books</a>
+            </p>
+        </form>
+    </div>
+</div>
+
+<script>
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const name = document.getElementById('name').value;
+        const email = document.getElementById('email').value;
+        
+        try {
+            const response = await fetch('/register', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({name, email})
+            });
+            
+            const data = await response.json();
+            
+            if (response.ok && data.success) {
+                alert('Registration successful!');
+                window.location.href = '/books';
+            } else {
+                let errorMsg = data.error || data.message || 'Registration failed. Please try again.';
+                if (typeof errorMsg === 'object' && errorMsg !== null) {
+                    const firstValue = Object.values(errorMsg)[0];
+                    if (Array.isArray(firstValue) && firstValue.length > 0) {
+                        errorMsg = firstValue[0];
+                    } else if (typeof firstValue === 'string') {
+                        errorMsg = firstValue;
+                    } else {
+                        errorMsg = JSON.stringify(errorMsg);
+                    }
+                }
+                document.getElementById('error-message').textContent = errorMsg;
+                document.getElementById('error-message').style.display = 'block';
+            }
+        } catch (error) {
+            document.getElementById('error-message').textContent = error.message;
+            document.getElementById('error-message').style.display = 'block';
+        }
+    });
+</script>
+{% endblock %}

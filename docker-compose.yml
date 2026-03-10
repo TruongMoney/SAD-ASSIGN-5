@@ -1,0 +1,240 @@
+version: '3.8'
+
+services:
+  # Book Service
+  book-service:
+    build:
+      context: ./book-service
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8000"
+    environment:
+      - DEBUG=True
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./book-service:/app
+    networks:
+      - microservice-network
+
+  # Cart Service
+  cart-service:
+    build:
+      context: ./cart-service
+      dockerfile: Dockerfile
+    ports:
+      - "8002:8000"
+    environment:
+      - DEBUG=True
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./cart-service:/app
+    depends_on:
+      - book-service
+    networks:
+      - microservice-network
+
+  # Customer Service
+  customer-service:
+    build:
+      context: ./customer-service
+      dockerfile: Dockerfile
+    ports:
+      - "8003:8000"
+    environment:
+      - DEBUG=True
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./customer-service:/app
+    depends_on:
+      - cart-service
+    networks:
+      - microservice-network
+
+  # Order Service
+  order-service:
+    build:
+      context: ./order-service
+      dockerfile: Dockerfile
+    ports:
+      - "8004:8000"
+    environment:
+      - DEBUG=True
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./order-service:/app
+    depends_on:
+      - pay-service
+      - ship-service
+    networks:
+      - microservice-network
+
+  # Catalog Service
+  catalog-service:
+    build:
+      context: ./catalog-service
+      dockerfile: Dockerfile
+    ports:
+      - "8005:8000"
+    environment:
+      - DEBUG=True
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./catalog-service:/app
+    networks:
+      - microservice-network
+
+  # Ship Service
+  ship-service:
+    build:
+      context: ./ship-service
+      dockerfile: Dockerfile
+    ports:
+      - "8006:8000"
+    environment:
+      - DEBUG=True
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./ship-service:/app
+    networks:
+      - microservice-network
+
+  # Payment Service
+  pay-service:
+    build:
+      context: ./pay-service
+      dockerfile: Dockerfile
+    ports:
+      - "8007:8000"
+    environment:
+      - DEBUG=True
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./pay-service:/app
+    networks:
+      - microservice-network
+
+  # Staff Service
+  staff-service:
+    build:
+      context: ./staff-service
+      dockerfile: Dockerfile
+    ports:
+      - "8008:8000"
+    environment:
+      - DEBUG=True
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./staff-service:/app
+    networks:
+      - microservice-network
+
+  # Manager Service
+  manager-service:
+    build:
+      context: ./manager-service
+      dockerfile: Dockerfile
+    ports:
+      - "8009:8000"
+    environment:
+      - DEBUG=True
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./manager-service:/app
+    networks:
+      - microservice-network
+
+  # Comment/Rate Service
+  comment-rate-service:
+    build:
+      context: ./comment-rate-service
+      dockerfile: Dockerfile
+    ports:
+      - "8010:8000"
+    environment:
+      - DEBUG=True
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./comment-rate-service:/app
+    networks:
+      - microservice-network
+
+  # Recommender AI Service
+  recommender-ai-service:
+    build:
+      context: ./recommender-ai-service
+      dockerfile: Dockerfile
+    ports:
+      - "8011:8000"
+    environment:
+      - DEBUG=True
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./recommender-ai-service:/app
+    networks:
+      - microservice-network
+
+  # Publisher Service
+  publisher-service:
+    build:
+      context: ./publisher-service
+      dockerfile: Dockerfile
+    ports:
+      - "8012:8000"
+    environment:
+      - DEBUG=True
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./publisher-service:/app
+    networks:
+      - microservice-network
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=True
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./api-gateway:/app
+    depends_on:
+      - book-service
+      - cart-service
+      - customer-service
+      - order-service
+      - catalog-service
+      - ship-service
+      - pay-service
+      - staff-service
+      - manager-service
+      - comment-rate-service
+      - recommender-ai-service
+      - publisher-service
+    networks:
+      - microservice-network
+
+  # Frontend Application
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - FLASK_ENV=development
+      - FLASK_APP=app.py
+      - API_BASE=http://api-gateway:8000/api
+    command: python app.py
+    volumes:
+      - ./frontend:/app
+    depends_on:
+      - api-gateway
+    networks:
+      - microservice-network
+
+networks:
+  microservice-network:
+    driver: bridge

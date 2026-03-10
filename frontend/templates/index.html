@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Home - BookStore{% endblock %}
+
+{% block content %}
+<div class="hero">
+    <h1>Welcome to BookStore</h1>
+    <p>Discover hundreds of books and enjoy great shopping experience</p>
+    <div class="hero-buttons">
+        {% if session.customer_id %}
+            <a href="{{ url_for('books') }}" class="btn btn-primary">Browse Books</a>
+            <a href="{{ url_for('cart') }}" class="btn btn-secondary">View Cart</a>
+        {% else %}
+            <a href="{{ url_for('register') }}" class="btn btn-primary">Register</a>
+            <a href="{{ url_for('books') }}" class="btn btn-secondary">Browse Books</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="features">
+    <div class="feature">
+        <h3>🎯 Easy Registration</h3>
+        <p>Quick and simple registration process</p>
+    </div>
+    <div class="feature">
+        <h3>📦 Secure Checkout</h3>
+        <p>Multiple payment and shipping options</p>
+    </div>
+    <div class="feature">
+        <h3>⭐ Reviews & Ratings</h3>
+        <p>Read and write reviews for books</p>
+    </div>
+    <div class="feature">
+        <h3>🤖 Smart Recommendations</h3>
+        <p>Get personalized book recommendations</p>
+    </div>
+</div>
+
+<div class="featured-books">
+    <h2>Featured Books</h2>
+    <div id="featured-list" class="books-grid"></div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Load featured books
+    fetch('/api/books')
+        .then(r => r.json())
+        .then(books => {
+            const container = document.getElementById('featured-list');
+            if (!Array.isArray(books)) {
+                console.error('Books is not an array:', books);
+                container.innerHTML = '<p>Unable to load books. Please refresh the page.</p>';
+                return;
+            }
+            books.slice(0, 6).forEach(book => {
+                const card = document.createElement('div');
+                card.className = 'book-card';
+                card.innerHTML = `
+                    <h4>${book.title}</h4>
+                    <p class="author">by ${book.author}</p>
+                    <p class="price">$${parseFloat(book.price).toFixed(2)}</p>
+                    <p class="stock">Stock: ${book.stock}</p>
+                    <a href="/books#book-${book.id}" class="btn btn-sm">View Details</a>
+                `;
+                container.appendChild(card);
+            });
+        })
+        .catch(error => {
+            console.error('Error loading featured books:', error);
+            document.getElementById('featured-list').innerHTML = '<p>Unable to load books at the moment. Please try again later.</p>';
+        });
+</script>
+{% endblock %}

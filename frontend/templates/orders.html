@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block title %}My Orders - BookStore{% endblock %}
+
+{% block content %}
+<h2>My Orders</h2>
+
+<div id="orders-list"></div>
+
+<script>
+    loadOrders();
+
+    async function loadOrders() {
+        try {
+            const response = await fetch('/api/orders');
+            const orders = await response.json();
+            
+            const container = document.getElementById('orders-list');
+            container.innerHTML = '';
+            
+            if (!orders || orders.length === 0) {
+                container.innerHTML = '<p>No orders yet. <a href="/books">Start shopping</a></p>';
+                return;
+            }
+            
+            orders.forEach(order => {
+                const orderDiv = document.createElement('div');
+                orderDiv.className = 'order-card';
+                orderDiv.innerHTML = `
+                    <div class="order-header">
+                        <h3>Order #${order.id}</h3>
+                        <span class="status-badge status-${order.status}">${order.status.toUpperCase()}</span>
+                    </div>
+                    <div class="order-details">
+                        <p><strong>Total:</strong> $${parseFloat(order.total_price).toFixed(2)}</p>
+                        <p><strong>Payment:</strong> ${order.payment_method || 'Pending'}</p>
+                        <p><strong>Shipping:</strong> ${order.shipping_method || 'Pending'}</p>
+                        <p><strong>Date:</strong> ${new Date(order.created_at).toLocaleDateString()}</p>
+                        <p><strong>Items:</strong> ${order.items.length}</p>
+                    </div>
+                    <button onclick="window.location.href='/orders/${order.id}'" class="btn btn-sm btn-info">View Details</button>
+                `;
+                container.appendChild(orderDiv);
+            });
+        } catch (error) {
+            console.error('Error loading orders:', error);
+        }
+    }
+
+    function showOrderDetails(orderId) {
+        fetch(`/api/orders/${orderId}`)
+            .then(r => r.json())
+            .then(order => {
+                const items = (order.items || []).map(i =>
+                    `  - Book #${i.book_id}  x${i.quantity}  @ $${parseFloat(i.price).toFixed(2)}`
+                ).join('\n');
+                alert(
+                    `Order #${order.id}\n` +
+                    `Status: ${order.status}\n` +
+                    `Payment: ${order.payment_method || 'N/A'}\n` +
+                    `Shipping: ${order.shipping_method || 'N/A'}\n` +
+                    `Total: $${parseFloat(order.total_price).toFixed(2)}\n\n` +
+                    `Items:\n${items || '  (none)'}`
+                );
+            })
+            .catch(err => alert('Could not load order details: ' + err.message));
+    }
+</script>
+
+<style>
+    .order-card {
+        border: 1px solid #ddd;
+        padding: 15px;
+        margin: 10px 0;
+        border-radius: 5px;
+        background: #f9f9f9;
+    }
+
+    .order-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+    }
+
+    .order-header h3 {
+        margin: 0;
+    }
+
+    .status-badge {
+        padding: 5px 10px;
+        border-radius: 3px;
+        font-size: 12px;
+        font-weight: bold;
+        color: white;
+    }
+
+    .status-pending {
+        background: #ff9800;
+    }
+
+    .status-paid {
+        background: #4caf50;
+    }
+
+    .status-shipped {
+        background: #2196f3;
+    }
+
+    .status-delivered {
+        background: #4caf50;
+    }
+
+    .order-details p {
+        margin: 5px 0;
+    }
+</style>
+{% endblock %}

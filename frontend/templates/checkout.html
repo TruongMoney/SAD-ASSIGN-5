@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Checkout - BookStore{% endblock %}
+
+{% block content %}
+<h2>Checkout</h2>
+
+<div class="checkout-container">
+    <div class="checkout-form">
+        <form id="checkout-form">
+            <div class="form-section">
+                <h3>Payment Method</h3>
+                <div class="form-group">
+                    <label>
+                        <input type="radio" name="payment_method" value="credit_card" checked>
+                        Credit Card
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="radio" name="payment_method" value="bank_transfer">
+                        Bank Transfer
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="radio" name="payment_method" value="paypal">
+                        PayPal
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="radio" name="payment_method" value="cash_on_delivery">
+                        Cash on Delivery
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3>Shipping Method</h3>
+                <div class="form-group">
+                    <label>
+                        <input type="radio" name="shipping_method" value="standard" checked>
+                        Standard Shipping (5 days) - FREE
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="radio" name="shipping_method" value="express">
+                        Express Shipping (2 days) - $5.00
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="radio" name="shipping_method" value="overnight">
+                        Overnight Shipping (1 day) - $15.00
+                    </label>
+                </div>
+            </div>
+
+            <div id="error-message" class="alert alert-error" style="display:none;"></div>
+            
+            <button type="submit" class="btn btn-primary btn-block">Place Order</button>
+            <a href="{{ url_for('cart') }}" class="btn btn-secondary btn-block">Back to Cart</a>
+        </form>
+    </div>
+
+    <div class="checkout-summary">
+        <h3>Order Summary</h3>
+        <div id="summary-items"></div>
+        <div class="summary-total">
+            <p><strong>Total:</strong> $<span id="summary-total">0.00</span></p>
+        </div>
+    </div>
+</div>
+
+<script>
+    loadOrderSummary();
+
+    async function loadOrderSummary() {
+        try {
+            const response = await fetch('/api/cart');
+            const cart = await response.json();
+            
+            const container = document.getElementById('summary-items');
+            container.innerHTML = '';
+            let total = 0;
+            
+            for (const item of cart.items) {
+                const bookResponse = await fetch(`/api/books/${item.book_id}`);
+                const book = await bookResponse.json();
+                
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'summary-item';
+                itemDiv.innerHTML = `
+                    <p>${book.title} x${item.quantity}</p>
+                    <p>$${(parseFloat(book.price) * item.quantity).toFixed(2)}</p>
+                `;
+                container.appendChild(itemDiv);
+                
+                total += parseFloat(book.price) * item.quantity;
+            }
+            
+            document.getElementById('summary-total').textContent = total.toFixed(2);
+        } catch (error) {
+            console.error('Error loading summary:', error);
+        }
+    }
+
+    document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const paymentMethod = document.querySelector('input[name="payment_method"]:checked').value;
+        const shippingMethod = document.querySelector('input[name="shipping_method"]:checked').value;
+        
+        try {
+            const response = await fetch('/checkout', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    payment_method: paymentMethod,
+                    shipping_method: shippingMethod
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                alert('Order placed successfully! Order ID: ' + data.order_id);
+                window.location.href = '/orders';
+            } else {
+                document.getElementById('error-message').textContent = data.error;
+                document.getElementById('error-message').style.display = 'block';
+            }
+        } catch (error) {
+            document.getElementById('error-message').textContent = error.message;
+            document.getElementById('error-message').style.display = 'block';
+        }
+    });
+</script>
+{% endblock %}

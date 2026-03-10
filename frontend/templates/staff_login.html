@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Staff Login - BookStore{% endblock %}
+{% block content %}
+<div style="max-width:400px;margin:60px auto">
+  <h2>Staff Portal Login</h2>
+  <form id="staff-login-form">
+    <div class="form-group">
+      <label>Email</label>
+      <input type="email" id="staff-email" required class="form-control" placeholder="staff@bookstore.com">
+    </div>
+    <div class="form-group" style="margin-top:12px">
+      <label>PIN / Password</label>
+      <input type="password" id="staff-pin" required class="form-control" placeholder="Enter PIN">
+    </div>
+    <div id="login-error" class="alert alert-error" style="display:none;margin-top:10px"></div>
+    <button type="submit" class="btn btn-primary btn-block" style="margin-top:14px">Login</button>
+  </form>
+</div>
+
+<script>
+document.getElementById('staff-login-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const resp = await fetch('/staff/login', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      email: document.getElementById('staff-email').value,
+      pin:   document.getElementById('staff-pin').value
+    })
+  });
+  const data = await resp.json();
+  if (data.success) {
+    window.location.href = '/staff/dashboard';
+  } else {
+    const el = document.getElementById('login-error');
+    el.textContent = data.error || 'Login failed';
+    el.style.display = 'block';
+  }
+});
+</script>
+{% endblock %}

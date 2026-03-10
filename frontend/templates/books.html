@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Books - BookStore{% endblock %}
+
+{% block content %}
+<h2>Browse Books</h2>
+
+<div class="books-filters">
+    <input type="text" id="search" placeholder="Search books..." class="search-input">
+    <button onclick="filterBooks()" class="btn btn-sm">Search</button>
+</div>
+
+<div id="books-grid" class="books-grid"></div>
+
+<!-- Book Modal -->
+<div id="bookModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <div id="book-details"></div>
+    </div>
+</div>
+
+<script>
+    let allBooks = [];
+
+    // Load books
+    fetch('/api/books')
+        .then(r => r.json())
+        .then(books => {
+            allBooks = books;
+            displayBooks(books);
+        });
+
+    function displayBooks(books) {
+        const container = document.getElementById('books-grid');
+        container.innerHTML = '';
+        
+        if (books.length === 0) {
+            container.innerHTML = '<p>No books found</p>';
+            return;
+        }
+        
+        books.forEach(book => {
+            const card = document.createElement('div');
+            card.className = 'book-card';
+            card.id = `book-${book.id}`;
+            card.innerHTML = `
+                <h4>${book.title}</h4>
+                <p class="author">by ${book.author}</p>
+                <p class="price">$${parseFloat(book.price).toFixed(2)}</p>
+                <p class="stock">Stock: ${book.stock}</p>
+                <a href="/books/${book.id}" class="btn btn-sm btn-info">View Details</a>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    function filterBooks() {
+        const search = document.getElementById('search').value.toLowerCase();
+        const filtered = allBooks.filter(book =>
+            book.title.toLowerCase().includes(search) ||
+            book.author.toLowerCase().includes(search)
+        );
+        displayBooks(filtered);
+    }
+
+    async function viewBook(bookId) {
+        try {
+            const response = await fetch(`/api/books/${bookId}`);
+            const book = await response.json();
+            
+            const details = document.getElementById('book-details');
+            details.innerHTML = `
+                <h3>${book.title}</h3>
+                <p><strong>Author:</strong> ${book.author}</p>
+                <p><strong>Price:</strong> $${parseFloat(book.price).toFixed(2)}</p>
+                <p><strong>Stock:</strong> ${book.stock}</p>
+                <div class="form-group">
+                    <label>Quantity:</label>
+                    <input type="number" id="quantity" value="1" min="1" max="${book.stock}">
+                </div>
+                <button onclick="addToCart(${book.id})" class="btn btn-primary btn-block">Add to Cart</button>
+            `;
+            
+            document.getElementById('bookModal').style.display = 'block';
+        } catch (error) {
+            alert('Error loading book details');
+        }
+    }
+
+    async function addToCart(bookId) {
+        const quantity = parseInt(document.getElementById('quantity').value);
+        
+        try {
+            const response = await fetch('/api/cart', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({book_id: bookId, quantity})
+            });
+            
+            if (response.ok) {
+                alert('Book added to cart!');
+                closeModal();
+            } else {
+                alert('Please register first');
+                window.location.href = '/register';
+            }
+        } catch (error) {
+            alert('Error adding to cart');
+        }
+    }
+
+    function closeModal() {
+        document.getElementById('bookModal').style.display = 'none';
+    }
+
+    window.onclick = function(event) {
+        const modal = document.getElementById('bookModal');
+        if (event.target === modal) {
+            modal.style.display = 'none';
+        }
+    }
+</script>
+{% endblock %}

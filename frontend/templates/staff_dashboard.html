@@ -1,0 +1,355 @@
+{% extends "base.html" %}
+{% block title %}Staff Dashboard - BookStore{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center">
+  <h2>Staff Dashboard</h2>
+  <a href="/staff/logout" class="btn btn-secondary">Logout</a>
+</div>
+
+<!-- Tabs -->
+<div class="tabs" style="margin:16px 0">
+  <button class="tab-btn active" onclick="showTab('books')">📚 Manage Books</button>
+  <button class="tab-btn" onclick="showTab('orders')">📦 Manage Orders</button>
+  <button class="tab-btn" onclick="showTab('publishers')">🏢 Publishers</button>
+</div>
+
+<!-- ===== BOOKS TAB ===== -->
+<div id="tab-books" class="tab-content">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <h3>Books</h3>
+    <button class="btn btn-primary" onclick="openBookModal()">+ Add Book</button>
+  </div>
+  <div id="books-table-container"><p>Loading…</p></div>
+</div>
+
+<!-- ===== ORDERS TAB ===== -->
+<div id="tab-orders" class="tab-content" style="display:none">
+  <h3>All Orders</h3>
+  <div id="orders-table-container"><p>Loading…</p></div>
+</div>
+
+<!-- ===== PUBLISHERS TAB ===== -->
+<div id="tab-publishers" class="tab-content" style="display:none">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <h3>Publishers</h3>
+    <button class="btn btn-primary" onclick="openPublisherModal()">+ Add Publisher</button>
+  </div>
+  <div id="publishers-table-container"><p>Loading…</p></div>
+</div>
+
+<!-- ===== BOOK MODAL ===== -->
+<div id="bookModal" class="modal">
+  <div class="modal-content" style="max-width:560px">
+    <span class="close" onclick="closeModal('bookModal')">&times;</span>
+    <h3 id="book-modal-title">Add Book</h3>
+    <form id="book-form">
+      <input type="hidden" id="book-id">
+      <div class="form-row">
+        <div class="form-group"><label>Title *</label><input id="b-title" required class="form-control"></div>
+        <div class="form-group"><label>Author *</label><input id="b-author" required class="form-control"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Price *</label><input id="b-price" type="number" step="0.01" required class="form-control"></div>
+        <div class="form-group"><label>Stock *</label><input id="b-stock" type="number" required class="form-control"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Genre</label><input id="b-genre" class="form-control"></div>
+        <div class="form-group"><label>ISBN</label><input id="b-isbn" class="form-control"></div>
+      </div>
+      <div class="form-group">
+        <label>Publisher</label>
+        <select id="b-publisher" class="form-control">
+          <option value="">— None —</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea id="b-description" rows="3" class="form-control"></textarea>
+      </div>
+      <div id="book-form-error" class="alert alert-error" style="display:none"></div>
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top:10px">Save</button>
+    </form>
+  </div>
+</div>
+
+<!-- ===== PUBLISHER MODAL ===== -->
+<div id="publisherModal" class="modal">
+  <div class="modal-content" style="max-width:480px">
+    <span class="close" onclick="closeModal('publisherModal')">&times;</span>
+    <h3 id="pub-modal-title">Add Publisher</h3>
+    <form id="publisher-form">
+      <input type="hidden" id="pub-id">
+      <div class="form-group"><label>Name *</label><input id="p-name" required class="form-control"></div>
+      <div class="form-group"><label>Email</label><input id="p-email" type="email" class="form-control"></div>
+      <div class="form-group"><label>Phone</label><input id="p-phone" class="form-control"></div>
+      <div class="form-group"><label>Website</label><input id="p-website" class="form-control"></div>
+      <div class="form-group"><label>Address</label><textarea id="p-address" rows="2" class="form-control"></textarea></div>
+      <div id="pub-form-error" class="alert alert-error" style="display:none"></div>
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top:10px">Save</button>
+    </form>
+  </div>
+</div>
+
+<!-- ===== ORDER STATUS MODAL ===== -->
+<div id="orderStatusModal" class="modal">
+  <div class="modal-content" style="max-width:360px">
+    <span class="close" onclick="closeModal('orderStatusModal')">&times;</span>
+    <h3>Update Order Status</h3>
+    <input type="hidden" id="edit-order-id">
+    <div class="form-group">
+      <label>New Status</label>
+      <select id="new-order-status" class="form-control">
+        <option value="pending">Pending</option>
+        <option value="paid">Paid</option>
+        <option value="shipped">Shipped</option>
+        <option value="delivered">Delivered</option>
+        <option value="cancelled">Cancelled</option>
+      </select>
+    </div>
+    <button onclick="saveOrderStatus()" class="btn btn-primary btn-block" style="margin-top:12px">Update</button>
+  </div>
+</div>
+
+<script>
+let allPublishers = [];
+
+// ---- TAB SWITCHING ----
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).style.display = 'block';
+  event.target.classList.add('active');
+  if (name === 'books')      loadBooks();
+  if (name === 'orders')     loadAllOrders();
+  if (name === 'publishers') loadPublishers();
+}
+
+// ---- PUBLISHERS ----
+async function loadPublishers() {
+  const resp = await fetch('/api/publishers');
+  allPublishers = await resp.json();
+  const tbody = allPublishers.map(p => `
+    <tr>
+      <td>${p.id}</td><td>${p.name}</td><td>${p.email||''}</td><td>${p.phone||''}</td>
+      <td>
+        <button class="btn btn-sm btn-info" onclick="editPublisher(${p.id})">Edit</button>
+        <button class="btn btn-sm btn-danger" onclick="deletePublisher(${p.id})">Del</button>
+      </td>
+    </tr>`).join('');
+  document.getElementById('publishers-table-container').innerHTML = `
+    <table class="data-table"><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Actions</th></tr></thead>
+    <tbody>${tbody || '<tr><td colspan="5">No publishers yet</td></tr>'}</tbody></table>`;
+  // Populate publisher select in book form
+  const sel = document.getElementById('b-publisher');
+  sel.innerHTML = '<option value="">— None —</option>';
+  allPublishers.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.id; o.textContent = p.name;
+    sel.appendChild(o);
+  });
+}
+
+function openPublisherModal(pub) {
+  document.getElementById('pub-id').value = pub ? pub.id : '';
+  document.getElementById('p-name').value = pub ? pub.name : '';
+  document.getElementById('p-email').value = pub ? pub.email : '';
+  document.getElementById('p-phone').value = pub ? pub.phone : '';
+  document.getElementById('p-website').value = pub ? pub.website : '';
+  document.getElementById('p-address').value = pub ? pub.address : '';
+  document.getElementById('pub-modal-title').textContent = pub ? 'Edit Publisher' : 'Add Publisher';
+  document.getElementById('publisherModal').style.display = 'block';
+}
+
+async function editPublisher(id) {
+  const resp = await fetch(`/api/publishers/${id}`);
+  const pub  = await resp.json();
+  openPublisherModal(pub);
+}
+
+async function deletePublisher(id) {
+  if (!confirm('Delete this publisher?')) return;
+  await fetch(`/api/publishers/${id}`, {method: 'DELETE'});
+  loadPublishers();
+}
+
+document.getElementById('publisher-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = document.getElementById('pub-id').value;
+  const payload = {
+    name:    document.getElementById('p-name').value,
+    email:   document.getElementById('p-email').value,
+    phone:   document.getElementById('p-phone').value,
+    website: document.getElementById('p-website').value,
+    address: document.getElementById('p-address').value,
+  };
+  const resp = await fetch(id ? `/api/publishers/${id}` : '/api/publishers', {
+    method: id ? 'PUT' : 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  if (resp.ok) { closeModal('publisherModal'); loadPublishers(); }
+  else {
+    const err = await resp.json();
+    const el = document.getElementById('pub-form-error');
+    el.textContent = JSON.stringify(err); el.style.display = 'block';
+  }
+});
+
+// ---- BOOKS ----
+async function loadBooks() {
+  await loadPublishers();
+  const resp  = await fetch('/api/books');
+  const books = await resp.json();
+  const pubMap = {};
+  allPublishers.forEach(p => pubMap[p.id] = p.name);
+  const tbody = books.map(b => `
+    <tr>
+      <td>${b.id}</td>
+      <td><a href="/books/${b.id}">${b.title}</a></td>
+      <td>${b.author}</td>
+      <td>${b.genre||''}</td>
+      <td>${pubMap[b.publisher_id]||''}</td>
+      <td>$${parseFloat(b.price).toFixed(2)}</td>
+      <td>${b.stock}</td>
+      <td>
+        <button class="btn btn-sm btn-info" onclick="editBook(${b.id})">Edit</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteBook(${b.id})">Del</button>
+      </td>
+    </tr>`).join('');
+  document.getElementById('books-table-container').innerHTML = `
+    <input type="text" id="book-search" placeholder="Filter…" class="search-input" oninput="filterBooksTable(this.value)">
+    <table class="data-table" id="books-data-table">
+      <thead><tr><th>ID</th><th>Title</th><th>Author</th><th>Genre</th><th>Publisher</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead>
+      <tbody>${tbody || '<tr><td colspan="8">No books</td></tr>'}</tbody>
+    </table>`;
+}
+
+function filterBooksTable(q) {
+  const rows = document.querySelectorAll('#books-data-table tbody tr');
+  rows.forEach(r => r.style.display = r.textContent.toLowerCase().includes(q.toLowerCase()) ? '' : 'none');
+}
+
+function openBookModal(book) {
+  document.getElementById('book-id').value = book ? book.id : '';
+  document.getElementById('b-title').value = book ? book.title : '';
+  document.getElementById('b-author').value = book ? book.author : '';
+  document.getElementById('b-price').value = book ? book.price : '';
+  document.getElementById('b-stock').value = book ? book.stock : '';
+  document.getElementById('b-genre').value = book ? book.genre : '';
+  document.getElementById('b-isbn').value  = book ? book.isbn  : '';
+  document.getElementById('b-description').value = book ? book.description : '';
+  document.getElementById('b-publisher').value = book && book.publisher_id ? book.publisher_id : '';
+  document.getElementById('book-modal-title').textContent = book ? 'Edit Book' : 'Add Book';
+  document.getElementById('bookModal').style.display = 'block';
+}
+
+async function editBook(id) {
+  const resp = await fetch(`/api/books/${id}`);
+  const book = await resp.json();
+  openBookModal(book);
+}
+
+async function deleteBook(id) {
+  if (!confirm('Delete this book?')) return;
+  await fetch(`/api/books/${id}`, {method: 'DELETE'});
+  loadBooks();
+}
+
+document.getElementById('book-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = document.getElementById('book-id').value;
+  const payload = {
+    title:        document.getElementById('b-title').value,
+    author:       document.getElementById('b-author').value,
+    price:        parseFloat(document.getElementById('b-price').value),
+    stock:        parseInt(document.getElementById('b-stock').value),
+    genre:        document.getElementById('b-genre').value,
+    isbn:         document.getElementById('b-isbn').value,
+    description:  document.getElementById('b-description').value,
+    publisher_id: document.getElementById('b-publisher').value || null,
+  };
+  const resp = await fetch(id ? `/api/books/${id}` : '/api/books', {
+    method: id ? 'PUT' : 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  if (resp.ok) { closeModal('bookModal'); loadBooks(); }
+  else {
+    const err = await resp.json();
+    const el = document.getElementById('book-form-error');
+    el.textContent = JSON.stringify(err); el.style.display = 'block';
+  }
+});
+
+// ---- ORDERS ----
+async function loadAllOrders() {
+  const resp   = await fetch('/api/staff/orders');
+  const orders = await resp.json();
+  const tbody  = orders.map(o => `
+    <tr>
+      <td>${o.id}</td>
+      <td>${o.customer_id}</td>
+      <td><span class="status-badge status-${o.status}">${(o.status||'').toUpperCase()}</span></td>
+      <td>${o.payment_method||'—'}</td>
+      <td>${o.shipping_method||'—'}</td>
+      <td>$${parseFloat(o.total_price).toFixed(2)}</td>
+      <td>${new Date(o.created_at).toLocaleDateString()}</td>
+      <td>
+        <a href="/orders/${o.id}" class="btn btn-sm btn-info">Detail</a>
+        <button class="btn btn-sm btn-warning" onclick="openOrderStatus(${o.id}, '${o.status}')">Status</button>
+      </td>
+    </tr>`).join('');
+  document.getElementById('orders-table-container').innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>ID</th><th>Customer</th><th>Status</th><th>Payment</th><th>Shipping</th><th>Total</th><th>Date</th><th>Actions</th></tr></thead>
+      <tbody>${tbody || '<tr><td colspan="8">No orders</td></tr>'}</tbody>
+    </table>`;
+}
+
+function openOrderStatus(id, currentStatus) {
+  document.getElementById('edit-order-id').value = id;
+  document.getElementById('new-order-status').value = currentStatus;
+  document.getElementById('orderStatusModal').style.display = 'block';
+}
+
+async function saveOrderStatus() {
+  const id     = document.getElementById('edit-order-id').value;
+  const newSt  = document.getElementById('new-order-status').value;
+  await fetch(`/api/staff/orders/${id}/status`, {
+    method: 'PUT',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({status: newSt})
+  });
+  closeModal('orderStatusModal');
+  loadAllOrders();
+}
+
+function closeModal(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+// Initial load
+loadBooks();
+</script>
+
+<style>
+.tabs { display: flex; gap: 8px; border-bottom: 2px solid #ddd; padding-bottom: 8px; }
+.tab-btn { padding: 8px 18px; border: none; cursor: pointer; background: #f0f0f0; border-radius: 4px 4px 0 0; }
+.tab-btn.active { background: #3498db; color: white; }
+.data-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+.data-table th, .data-table td { border: 1px solid #ddd; padding: 8px; }
+.data-table thead { background: #f5f5f5; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-control { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+.btn-warning { background: #ff9800; color: white; border: none; padding: 4px 10px; border-radius: 3px; cursor: pointer; }
+.btn-danger  { background: #e74c3c; color: white; border: none; padding: 4px 10px; border-radius: 3px; cursor: pointer; }
+.btn-info    { background: #2196f3; color: white; border: none; padding: 4px 10px; border-radius: 3px; cursor: pointer; }
+.search-input { padding: 8px; width: 280px; border: 1px solid #ccc; border-radius: 4px; margin-bottom: 8px; }
+.status-badge { padding: 3px 8px; border-radius: 3px; color: white; font-size: 12px; font-weight: bold; }
+.status-pending   { background: #ff9800; }
+.status-paid      { background: #4caf50; }
+.status-shipped   { background: #2196f3; }
+.status-delivered { background: #4caf50; }
+.status-cancelled { background: #e74c3c; }
+</style>
+{% endblock %}
